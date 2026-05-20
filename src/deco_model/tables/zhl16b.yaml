@@ -1,0 +1,25 @@
+id: zhl16b
+name: ZHL-16B
+source: Buehlmann ZHL-16B coefficient table
+description: Bühlmann ZHL-16B nitrogen and helium coefficients.
+surface_pressure_bar: 1.01325
+bar_per_meter: 0.1
+water_vapor_pressure_bar: 0.0627
+# Surface tissues initialize with actual N2 in air (78.1%). Breathing-air
+# calculations use the non-O2/non-He remainder (79.1%) as N2-equivalent inert gas
+# because argon is not modelled separately.
+surface_initial_n2_fraction: 0.781
+breathing_air_o2_fraction: 0.209
+breathing_air_he_fraction: 0.0
+n2_half_times_min:
+  [5.0, 8.0, 12.5, 18.5, 27.0, 38.3, 54.3, 77.0, 109.0, 146.0, 187.0, 239.0, 305.0, 390.0, 498.0, 635.0]
+n2_a:
+  [1.1696, 1.0, 0.8618, 0.7562, 0.62, 0.5043, 0.441, 0.4, 0.375, 0.35, 0.3295, 0.3065, 0.2835, 0.261, 0.248, 0.2327]
+n2_b:
+  [0.5578, 0.6514, 0.7222, 0.7825, 0.8126, 0.8434, 0.8693, 0.8910, 0.9092, 0.9222, 0.9319, 0.9403, 0.9477, 0.9544, 0.9602, 0.9653]
+he_half_times_min:
+  [1.88, 3.02, 4.72, 6.99, 10.21, 14.48, 20.53, 29.11, 41.20, 55.19, 70.69, 90.34, 115.29, 147.42, 188.24, 240.03]
+he_a:
+  [1.6189, 1.3830, 1.1919, 1.0458, 0.9220, 0.8205, 0.7305, 0.6502, 0.5950, 0.5545, 0.5333, 0.5189, 0.5181, 0.5176, 0.5172, 0.5119]
+he_b:
+  [0.4770, 0.5747, 0.6527, 0.7223, 0.7582, 0.7957, 0.8279, 0.8553, 0.8757, 0.8903, 0.8997, 0.9073, 0.9122, 0.9171, 0.9217, 0.9267]

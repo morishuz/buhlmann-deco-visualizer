@@ -1,0 +1,11 @@
+# Deco Visualizer GUI configuration.
+#
+# Environment variables can still override these values for one-off runs:
+# - DECO_VISUALIZER_MAX_PO2
+# - DECO_VISUALIZER_DEBUG_RATES
+
+# PO2 limit used to compute and draw the oxygen toxicity / MOD region.
+max_operating_po2_bar: 1.4
+
+# Show finite-difference pressure-rate values next to analytic dP/min values.
+show_experimental_rates: false

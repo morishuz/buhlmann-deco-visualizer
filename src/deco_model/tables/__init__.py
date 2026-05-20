@@ -1,0 +1,1 @@
+"""Bundled Bühlmann coefficient tables."""
