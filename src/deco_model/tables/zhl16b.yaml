@@ -2,6 +2,9 @@ id: zhl16b
 name: ZHL-16B
 source: Buehlmann ZHL-16B coefficient table
 description: Bühlmann ZHL-16B nitrogen and helium coefficients.
+# Naming follows Subsurface, which labels these constants "ZHL-16b" and is the
+# reference this model was validated against. Many other sources publish these
+# N2 "a" values as ZHL-16C.
 surface_pressure_bar: 1.01325
 bar_per_meter: 0.1
 water_vapor_pressure_bar: 0.0627

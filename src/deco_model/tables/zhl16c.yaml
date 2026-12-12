@@ -2,6 +2,8 @@ id: zhl16c
 name: Bühlmann ZHL-16C
 source: common published ZHL-16C coefficient table
 description: Standard ZHL-16C constants for comparison and research.
+# Naming follows Subsurface (see zhl16b.yaml). Many other sources publish these
+# N2 "a" values as ZHL-16B.
 surface_pressure_bar: 1.01325
 bar_per_meter: 0.1
 water_vapor_pressure_bar: 0.0627
@@ -13,7 +15,7 @@ n2_half_times_min:
 n2_a:
   [1.2599, 1.0, 0.8618, 0.7562, 0.6667, 0.56, 0.4947, 0.45, 0.4187, 0.3798, 0.3497, 0.3223, 0.2850, 0.2737, 0.2523, 0.2327]
 n2_b:
-  [0.5050, 0.6514, 0.7222, 0.7825, 0.8125, 0.8434, 0.8693, 0.8910, 0.9092, 0.9222, 0.9319, 0.9403, 0.9477, 0.9544, 0.9602, 0.9653]
+  [0.5050, 0.6514, 0.7222, 0.7825, 0.8126, 0.8434, 0.8693, 0.8910, 0.9092, 0.9222, 0.9319, 0.9403, 0.9477, 0.9544, 0.9602, 0.9653]
 he_half_times_min:
   [1.51, 3.02, 4.72, 6.99, 10.21, 14.48, 20.53, 29.11, 41.20, 55.19, 70.69, 90.34, 115.29, 147.42, 188.24, 240.03]
 he_a:

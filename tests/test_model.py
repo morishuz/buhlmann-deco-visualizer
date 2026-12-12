@@ -259,3 +259,65 @@ def test_profile_replay_samples_each_minute_and_segment_boundary() -> None:
     )
     assert samples[-1].depth_m == pytest.approx(30.0)
     assert len(samples[-1].tissue_pressures_bar) == 16
+
+
+# Published Bühlmann N2 "a" coefficients. The table ids follow Subsurface's naming,
+# which this model was validated against: Subsurface calls the first set "ZHL-16b",
+# while many other references publish it as ZHL-16C (and the second set as ZHL-16B).
+SUBSURFACE_N2_A = [
+    1.1696, 1.0, 0.8618, 0.7562, 0.62, 0.5043, 0.441, 0.4,
+    0.375, 0.35, 0.3295, 0.3065, 0.2835, 0.261, 0.248, 0.2327,
+]
+ALTERNATIVE_N2_A = [
+    1.2599, 1.0, 0.8618, 0.7562, 0.6667, 0.56, 0.4947, 0.45,
+    0.4187, 0.3798, 0.3497, 0.3223, 0.2850, 0.2737, 0.2523, 0.2327,
+]
+N2_B_AFTER_FIRST = [
+    0.6514, 0.7222, 0.7825, 0.8126, 0.8434, 0.8693, 0.8910,
+    0.9092, 0.9222, 0.9319, 0.9403, 0.9477, 0.9544, 0.9602, 0.9653,
+]
+
+
+def test_default_table_matches_subsurface_coefficients() -> None:
+    table = load_buhlmann_table("zhl16b")
+
+    assert list(table.n2_a) == pytest.approx(SUBSURFACE_N2_A)
+    assert list(table.n2_b[1:]) == pytest.approx(N2_B_AFTER_FIRST)
+
+
+def test_alternative_table_matches_published_coefficients() -> None:
+    table = load_buhlmann_table("zhl16c")
+
+    assert list(table.n2_a) == pytest.approx(ALTERNATIVE_N2_A)
+    assert list(table.n2_b[1:]) == pytest.approx(N2_B_AFTER_FIRST)
+
+
+def test_tables_share_helium_coefficients_after_first_compartment() -> None:
+    first = load_buhlmann_table("zhl16b")
+    second = load_buhlmann_table("zhl16c")
+
+    assert first.he_a[1:] == second.he_a[1:]
+    assert first.he_b[1:] == second.he_b[1:]
+    assert first.he_half_times_min[1:] == second.he_half_times_min[1:]
+
+
+def test_default_gas_comes_from_table_breathing_air() -> None:
+    source = load_buhlmann_table(DEFAULT_TABLE_ID).constants_json()
+    source.update({"id": "nitrox", "name": "Nitrox", "breathing_air_o2_fraction": 0.32})
+
+    model = TissueModel(table=buhlmann_table_from_dict(source))
+
+    assert model.gas == Gas(o2=0.32, he=0.0)
+    assert TissueModel().gas == Gas.air()
+
+
+def test_schreiner_ramp_matches_fine_haldane_steps() -> None:
+    ramp = TissueModel()
+    stepped = TissueModel()
+    steps = 4000
+
+    ramp.step_depth_change(0.0, 40.0, 4.0)
+    for i in range(steps):
+        stepped.step(40.0 * (i + 0.5) / steps, 4.0 / steps)
+
+    assert ramp.n2_pressures_bar == pytest.approx(stepped.n2_pressures_bar, abs=1e-6)

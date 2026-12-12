@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 DEFAULT_MAX_OPERATING_PO2_BAR = 1.4
 DEFAULT_CONFIG_PATH = Path("config.yaml")
+# The repository root, for source checkouts run from another directory.
+PROJECT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yaml"
 DEBUG_RATES_ENV_VAR = "DECO_VISUALIZER_DEBUG_RATES"
 MAX_PO2_ENV_VAR = "DECO_VISUALIZER_MAX_PO2"
 TRUE_VALUES = {"1", "true", "yes", "on"}
@@ -22,11 +24,14 @@ class AppConfig:
     max_operating_po2_bar: float = DEFAULT_MAX_OPERATING_PO2_BAR
 
     @classmethod
-    def from_sources(cls, path: Path = DEFAULT_CONFIG_PATH) -> "AppConfig":
+    def from_sources(cls, path: Path | None = None) -> AppConfig:
+        """Load config from ``path``, else ./config.yaml, else the repo's config.yaml."""
+        if path is None:
+            path = DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else PROJECT_CONFIG_PATH
         return cls.from_file(path)._with_env_overrides()
 
     @classmethod
-    def from_file(cls, path: Path) -> "AppConfig":
+    def from_file(cls, path: Path) -> AppConfig:
         if not path.exists():
             return cls()
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -35,7 +40,7 @@ class AppConfig:
         return cls.from_mapping(data)
 
     @classmethod
-    def from_mapping(cls, data: dict) -> "AppConfig":
+    def from_mapping(cls, data: dict) -> AppConfig:
         return cls(
             show_experimental_rates=_bool_value(
                 data.get("show_experimental_rates", False)
@@ -46,7 +51,7 @@ class AppConfig:
             ),
         )
 
-    def _with_env_overrides(self) -> "AppConfig":
+    def _with_env_overrides(self) -> AppConfig:
         return AppConfig(
             show_experimental_rates=_env_flag(
                 DEBUG_RATES_ENV_VAR,

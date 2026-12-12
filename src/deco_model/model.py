@@ -5,17 +5,17 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
+from deco_model.buhlmann_tables import (
+    DEFAULT_TABLE,
+    BuhlmannTable,
+    TissueCompartment,
+)
 from deco_model.physics import (
     Gas,
     ambient_pressure_bar,
     haldane_constant_pressure_update,
     inspired_inert_gas_pressures_bar,
     schreiner_depth_ramp_update,
-)
-from deco_model.buhlmann_tables import (
-    DEFAULT_TABLE,
-    BuhlmannTable,
-    TissueCompartment,
 )
 
 DEFAULT_GF = 1.0
@@ -42,7 +42,7 @@ class TissuePressures:
 @dataclass
 class TissueModel:
     table: BuhlmannTable | None = None
-    gas: Gas = field(default_factory=Gas.air)
+    gas: Gas | None = None
     water_vapor_pressure_bar: float | None = None
     surface_pressure_bar: float | None = None
     bar_per_meter: float | None = None
@@ -52,6 +52,11 @@ class TissueModel:
 
     def __post_init__(self) -> None:
         self.table = self.table or DEFAULT_TABLE
+        if self.gas is None:
+            self.gas = Gas(
+                o2=self.table.breathing_air_o2_fraction,
+                he=self.table.breathing_air_he_fraction,
+            )
         self.water_vapor_pressure_bar = self._resolved_env_value(
             self.water_vapor_pressure_bar, self.table.water_vapor_pressure_bar
         )
@@ -143,7 +148,9 @@ class TissueModel:
         )
         return list(self.n2_pressures_bar)
 
-    def combined_ab(self, compartment: TissueCompartment, n2: float, he: float) -> tuple[float, float]:
+    def combined_ab(
+        self, compartment: TissueCompartment, n2: float, he: float
+    ) -> tuple[float, float]:
         total = n2 + he
         if total <= 0.0:
             return compartment.n2_a, compartment.n2_b

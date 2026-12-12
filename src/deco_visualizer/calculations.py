@@ -210,6 +210,37 @@ def zero_pressure_rates(count: int) -> list[float]:
     return [0.0 for _ in range(count)]
 
 
+def depth_ramp_segments(
+    start_depth_m: float,
+    rate_m_per_min: float,
+    elapsed_min: float,
+    max_depth_m: float,
+    min_depth_m: float = 0.0,
+) -> list[tuple[float, float, float]]:
+    """Split a constant-rate depth change at the depth limits.
+
+    Returns ``(start_depth_m, end_depth_m, elapsed_min)`` segments. When the
+    ramp reaches the surface or the maximum depth part-way through, the rest of
+    the time is spent at that limit, so the ramp keeps its real rate instead of
+    being stretched over the whole interval.
+    """
+    if elapsed_min <= 0.0:
+        return []
+    start = max(min_depth_m, min(max_depth_m, start_depth_m))
+    unclamped_end = start + rate_m_per_min * elapsed_min
+    if min_depth_m <= unclamped_end <= max_depth_m or rate_m_per_min == 0.0:
+        return [(start, unclamped_end, elapsed_min)]
+    limit = max_depth_m if rate_m_per_min > 0.0 else min_depth_m
+    ramp_min = (limit - start) / rate_m_per_min
+    segments = []
+    if ramp_min > 0.0:
+        segments.append((start, limit, ramp_min))
+    remaining_min = elapsed_min - max(ramp_min, 0.0)
+    if remaining_min > 0.0:
+        segments.append((limit, limit, remaining_min))
+    return segments
+
+
 def mod_ambient_pressure_bar(gas: Gas, max_operating_po2_bar: float) -> float | None:
     if gas.o2 <= 0.0:
         return None
