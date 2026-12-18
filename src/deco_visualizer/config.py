@@ -8,12 +8,16 @@ from pathlib import Path
 
 import yaml
 
+from deco_model.engine_profiles import ENGINE_PROFILES
+
 DEFAULT_MAX_OPERATING_PO2_BAR = 1.4
+DEFAULT_ENGINE_PROFILE_ID = "subsurface"
 DEFAULT_CONFIG_PATH = Path("config.yaml")
 # The repository root, for source checkouts run from another directory.
 PROJECT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yaml"
 DEBUG_RATES_ENV_VAR = "DECO_VISUALIZER_DEBUG_RATES"
 MAX_PO2_ENV_VAR = "DECO_VISUALIZER_MAX_PO2"
+ENGINE_PROFILE_ENV_VAR = "DECO_VISUALIZER_ENGINE_PROFILE"
 TRUE_VALUES = {"1", "true", "yes", "on"}
 FALSE_VALUES = {"0", "false", "no", "off"}
 
@@ -22,6 +26,7 @@ FALSE_VALUES = {"0", "false", "no", "off"}
 class AppConfig:
     show_experimental_rates: bool = False
     max_operating_po2_bar: float = DEFAULT_MAX_OPERATING_PO2_BAR
+    engine_profile: str = DEFAULT_ENGINE_PROFILE_ID
 
     @classmethod
     def from_sources(cls, path: Path | None = None) -> AppConfig:
@@ -49,6 +54,7 @@ class AppConfig:
                 data.get("max_operating_po2_bar"),
                 DEFAULT_MAX_OPERATING_PO2_BAR,
             ),
+            engine_profile=_profile_id(data.get("engine_profile")),
         )
 
     def _with_env_overrides(self) -> AppConfig:
@@ -60,6 +66,9 @@ class AppConfig:
             max_operating_po2_bar=_env_float(
                 MAX_PO2_ENV_VAR,
                 self.max_operating_po2_bar,
+            ),
+            engine_profile=_profile_id(
+                os.environ.get(ENGINE_PROFILE_ENV_VAR), self.engine_profile
             ),
         )
 
@@ -101,3 +110,13 @@ def _positive_float(value, default: float) -> float:
     except (TypeError, ValueError):
         return default
     return parsed if parsed > 0.0 else default
+
+
+def _profile_id(value, default: str = DEFAULT_ENGINE_PROFILE_ID) -> str:
+    if value is None:
+        return default
+    profile_id = str(value).strip().lower()
+    if profile_id not in ENGINE_PROFILES:
+        known = ", ".join(sorted(ENGINE_PROFILES))
+        raise ValueError(f"Unknown engine_profile {value!r}; known: {known}")
+    return profile_id

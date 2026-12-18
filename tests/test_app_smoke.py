@@ -51,6 +51,40 @@ def test_app_config_parses_string_booleans() -> None:
     )
 
 
+def test_app_config_selects_engine_profile(monkeypatch) -> None:
+    from deco_visualizer.config import AppConfig
+
+    assert AppConfig.from_mapping({}).engine_profile == "subsurface"
+    assert AppConfig.from_mapping({"engine_profile": "Truthful"}).engine_profile == "truthful"
+    with pytest.raises(ValueError, match="Unknown engine_profile"):
+        AppConfig.from_mapping({"engine_profile": "vpm"})
+
+    monkeypatch.setenv("DECO_VISUALIZER_ENGINE_PROFILE", "truthful")
+    assert AppConfig()._with_env_overrides().engine_profile == "truthful"
+
+
+@pytest.mark.skipif(
+    os.environ.get("QT_QPA_PLATFORM") != "offscreen",
+    reason="Qt smoke test only runs when QT_QPA_PLATFORM=offscreen is set.",
+)
+def test_app_window_uses_configured_engine_profile() -> None:
+    pytest.importorskip("PyQt6")
+    pytest.importorskip("pyqtgraph")
+    from PyQt6 import QtWidgets
+
+    from deco_model.engine_profiles import TRUTHFUL
+    from deco_visualizer.app import VisualizerWindow
+    from deco_visualizer.config import AppConfig
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    assert app is not None
+    window = VisualizerWindow(AppConfig(engine_profile="truthful"))
+
+    assert window.model.profile is TRUTHFUL
+    assert window.current_gas.o2 == pytest.approx(0.2095)
+    window.close()
+
+
 @pytest.mark.skipif(
     os.environ.get("QT_QPA_PLATFORM") != "offscreen",
     reason="Qt smoke test only runs when QT_QPA_PLATFORM=offscreen is set.",

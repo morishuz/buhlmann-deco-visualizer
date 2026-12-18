@@ -9,3 +9,8 @@ max_operating_po2_bar: 1.4
 
 # Show finite-difference pressure-rate values next to analytic dP/min values.
 show_experimental_rates: false
+
+# Engine profile: "subsurface" reproduces Subsurface's choices (quirks included)
+# for comparison; "truthful" uses published constants and consistent physics.
+# Override with DECO_VISUALIZER_ENGINE_PROFILE.
+engine_profile: subsurface

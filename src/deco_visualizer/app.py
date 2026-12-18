@@ -10,6 +10,7 @@ import pyqtgraph as pg
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 from deco_model.buhlmann_tables import TissueCompartment
+from deco_model.engine_profiles import get_engine_profile
 from deco_model.model import TissueModel
 from deco_model.physics import (
     Gas,
@@ -107,9 +108,9 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self.resize(1180, 760)
 
         self.config = config or AppConfig.from_sources()
-        self.model = TissueModel()
+        self.model = TissueModel(profile=get_engine_profile(self.config.engine_profile))
         self.compartments = self.model.compartments
-        self.current_gas = Gas.air()
+        self.current_gas = self.model.gas
         self.current_depth_m = 0.0
         self.current_rate_m_per_min = 0.0
         self.rate_held = False

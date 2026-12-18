@@ -6,10 +6,11 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from deco_model.buhlmann_tables import (
-    DEFAULT_TABLE,
     BuhlmannTable,
     TissueCompartment,
+    load_buhlmann_table,
 )
+from deco_model.engine_profiles import DEFAULT_ENGINE_PROFILE, EngineProfile
 from deco_model.physics import (
     Gas,
     ambient_pressure_bar,
@@ -41,6 +42,7 @@ class TissuePressures:
 
 @dataclass
 class TissueModel:
+    profile: EngineProfile | None = None
     table: BuhlmannTable | None = None
     gas: Gas | None = None
     water_vapor_pressure_bar: float | None = None
@@ -51,20 +53,18 @@ class TissueModel:
     elapsed_sim_min: float = 0.0
 
     def __post_init__(self) -> None:
-        self.table = self.table or DEFAULT_TABLE
+        self.profile = self.profile or DEFAULT_ENGINE_PROFILE
+        self.table = self.table or load_buhlmann_table(self.profile.table_id)
         if self.gas is None:
-            self.gas = Gas(
-                o2=self.table.breathing_air_o2_fraction,
-                he=self.table.breathing_air_he_fraction,
-            )
+            self.gas = Gas(o2=self.profile.air_o2_fraction)
         self.water_vapor_pressure_bar = self._resolved_env_value(
-            self.water_vapor_pressure_bar, self.table.water_vapor_pressure_bar
+            self.water_vapor_pressure_bar, self.profile.water_vapor_pressure_bar
         )
         self.surface_pressure_bar = self._resolved_env_value(
-            self.surface_pressure_bar, self.table.surface_pressure_bar
+            self.surface_pressure_bar, self.profile.surface_pressure_bar
         )
         self.bar_per_meter = self._resolved_env_value(
-            self.bar_per_meter, self.table.bar_per_meter
+            self.bar_per_meter, self.profile.bar_per_meter
         )
 
         if not self.n2_pressures_bar and not self.he_pressures_bar:
@@ -98,7 +98,7 @@ class TissueModel:
             self.surface_pressure_bar - self.water_vapor_pressure_bar,
             0.0,
         )
-        n2 = dry_surface_pressure * self.table.surface_initial_n2_fraction
+        n2 = dry_surface_pressure * self.profile.surface_tissue_inert_fraction
         self.n2_pressures_bar = [n2 for _ in self.compartments]
         self.he_pressures_bar = [0.0 for _ in self.compartments]
         self.elapsed_sim_min = 0.0
