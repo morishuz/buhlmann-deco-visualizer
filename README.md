@@ -29,6 +29,14 @@ The model starts at surface equilibrium. Changing ascent/descent rate changes
 ambient pressure over time, while tissue compartments move toward the inspired
 inert gas target according to their half-times.
 
+## Repository layout
+
+- `src/deco_model`: Python reference engine (tables, engine profiles, tissue model)
+- `src/deco_visualizer`: PyQt tissue visualizer
+- `core/`: C++20 engine that mirrors `deco_model`, checked sample by sample
+  against it ([core/README.md](core/README.md))
+- `web/`: browser UI running the C++ core as WebAssembly ([web/README.md](web/README.md))
+
 ## Run
 
 ```bash

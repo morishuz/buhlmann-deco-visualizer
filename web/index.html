@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bühlmann deco explorer</title>
+  </head>
+  <body>
+    <header>
+      <h1>Bühlmann deco explorer</h1>
+      <p class="warning">Research and teaching tool. Not validated dive-planning software: do not use it to plan or execute dives.</p>
+    </header>
+    <main>
+      <aside id="controls">
+        <section>
+          <h2>Engine</h2>
+          <label>Profile <select id="profile"></select></label>
+          <label>Table <select id="table"></select></label>
+          <label>Gradient factor (%) <input id="gf" type="number" min="10" max="100" step="5" value="100" /></label>
+          <p id="profile-notes" class="notes"></p>
+        </section>
+        <section>
+          <h2>Compare</h2>
+          <label class="inline"><input id="compare" type="checkbox" checked /> Overlay ceiling from</label>
+          <select id="compare-profile"></select>
+        </section>
+        <section>
+          <h2>Dive</h2>
+          <label>Preset <select id="preset"></select></label>
+          <table id="segments">
+            <thead>
+              <tr><th>End depth m</th><th>Minutes</th><th>O2 %</th><th>He %</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <button id="add-segment" type="button">Add segment</button>
+          <p id="error" class="error" hidden></p>
+        </section>
+      </aside>
+      <section id="charts">
+        <div id="depth-chart"></div>
+        <div id="tissue-chart"></div>
+        <div id="readout"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

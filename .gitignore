@@ -4,7 +4,7 @@
 .pytest_cache/
 __pycache__/
 *.py[cod]
-deco/
+/deco/
 .cache/
 .mypy_cache/
 .ruff_cache/
@@ -14,3 +14,9 @@ build/
 dist/
 *.egg-info/
 *.tmp
+
+# C++ core and web builds
+core/build*/
+web/node_modules/
+web/dist/
+web/src/wasm/

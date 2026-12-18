@@ -21,7 +21,27 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --extra dev
-      - run: uv run ruff check src tests
+      - run: uv run ruff check src tests tools
+      - name: Build C++ core
+        run: |
+          cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build core/build -j
+          ctest --test-dir core/build --output-on-failure
+      # Includes the C++/Python parity tests, which use core/build/deco_cli.
       - run: uv run pytest
         env:
           QT_QPA_PLATFORM: offscreen
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: web
+        run: |
+          npm ci
+          npm run build:wasm
+          npm run build
