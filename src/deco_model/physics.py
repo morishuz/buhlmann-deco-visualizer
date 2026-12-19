@@ -31,7 +31,7 @@ class Gas:
         return 1.0 - self.o2 - self.he
 
     @classmethod
-    def air(cls) -> "Gas":
+    def air(cls) -> Gas:
         return cls(o2=O2_FRACTION_AIR, he=0.0)
 
 

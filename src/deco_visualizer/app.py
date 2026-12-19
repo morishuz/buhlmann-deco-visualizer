@@ -3,22 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from time import monotonic
 
-try:  # pragma: no cover - import branch depends on installed Qt binding.
-    from PyQt6 import QtCore, QtGui, QtWidgets
-except ModuleNotFoundError:  # pragma: no cover
-    try:
-        from PyQt5 import QtCore, QtGui, QtWidgets
-    except ModuleNotFoundError as exc:
-        raise ModuleNotFoundError(
-            "Install PyQt6 or PyQt5 to run the visualizer UI."
-        ) from exc
-
 import pyqtgraph as pg
+from PyQt6 import QtCore, QtGui, QtWidgets
 
-from deco_model.model import TissueModel
 from deco_model.buhlmann_tables import TissueCompartment
+from deco_model.engine_profiles import get_engine_profile
+from deco_model.model import TissueModel
 from deco_model.physics import (
     Gas,
     ambient_pressure_bar,
@@ -28,11 +21,10 @@ from deco_visualizer.calculations import (
     CompartmentDisplayState,
     ceiling_state,
     compartment_display_states,
-    compartment_gf_percent,
     compartment_gf_percentages,
-    compartment_pressure_rate_bar_per_min,
     compartment_pressure_rates_bar_per_min,
     depth_from_ambient_pressure_bar,
+    depth_ramp_segments,
     experimental_pressure_rates_bar_per_min,
     minimum_gas_ambient_pressure_bar,
     mod_ambient_pressure_bar,
@@ -62,6 +54,7 @@ RATE_SPRING_DEADBAND = 3
 DEFAULT_TRAIL_SECONDS = 10.0
 MIN_TRAIL_WIDTH = 1.0
 MAX_TRAIL_WIDTH = 3.4
+TRAIL_ALPHA_BANDS = 8
 BASE_COMPARTMENT_TABLE_HEADERS = ("C", "", "N2", "He", "Total", "GF%")
 PRESSURE_RATE_HEADER = "dP/min"
 DEBUG_PRESSURE_RATE_HEADER = "dP/min A/E"
@@ -72,7 +65,7 @@ READOUT_WIDTHS = {
     "target": 68,
     "ceiling": 132,
     "gf": 106,
-    "limits": 148,
+    "limits": 190,
 }
 COL_COMPARTMENT = 0
 COL_COLOR = 1
@@ -81,18 +74,12 @@ COL_HE = 3
 COL_TOTAL = 4
 COL_GF = 5
 COL_PRESSURE_RATE = 6
-HORIZONTAL = getattr(QtCore.Qt, "Orientation", QtCore.Qt).Horizontal
-NO_FOCUS = getattr(QtCore.Qt, "FocusPolicy", QtCore.Qt).NoFocus
-ALIGN_CENTER = getattr(QtCore.Qt, "AlignmentFlag", QtCore.Qt).AlignCenter
-NO_EDIT_TRIGGERS = getattr(
-    QtWidgets.QAbstractItemView, "EditTrigger", QtWidgets.QAbstractItemView
-).NoEditTriggers
-NO_SELECTION = getattr(
-    QtWidgets.QAbstractItemView, "SelectionMode", QtWidgets.QAbstractItemView
-).NoSelection
-RESIZE_TO_CONTENTS = getattr(
-    QtWidgets.QHeaderView, "ResizeMode", QtWidgets.QHeaderView
-).ResizeToContents
+HORIZONTAL = QtCore.Qt.Orientation.Horizontal
+NO_FOCUS = QtCore.Qt.FocusPolicy.NoFocus
+ALIGN_CENTER = QtCore.Qt.AlignmentFlag.AlignCenter
+NO_EDIT_TRIGGERS = QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers
+NO_SELECTION = QtWidgets.QAbstractItemView.SelectionMode.NoSelection
+RESIZE_TO_CONTENTS = QtWidgets.QHeaderView.ResizeMode.ResizeToContents
 
 
 @dataclass(frozen=True)
@@ -121,11 +108,12 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self.resize(1180, 760)
 
         self.config = config or AppConfig.from_sources()
-        self.model = TissueModel()
+        self.model = TissueModel(profile=get_engine_profile(self.config.engine_profile))
         self.compartments = self.model.compartments
-        self.current_gas = Gas.air()
+        self.current_gas = self.model.gas
         self.current_depth_m = 0.0
         self.current_rate_m_per_min = 0.0
+        self.rate_held = False
         self.leading_compartment_index: int | None = None
         self.ceiling_ambient_pressure_bar: float | None = None
         self.last_wall_time = monotonic()
@@ -142,7 +130,7 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self.timer.start(TICK_MS)
 
     def keyPressEvent(self, event) -> None:
-        key_escape = getattr(QtCore.Qt, "Key", QtCore.Qt).Key_Escape
+        key_escape = QtCore.Qt.Key.Key_Escape
         if event.key() == key_escape:
             self.close()
             return
@@ -239,7 +227,7 @@ class VisualizerWindow(QtWidgets.QMainWindow):
     def _build_m_lines_checkbox(self) -> QtWidgets.QCheckBox:
         checkbox = QtWidgets.QCheckBox("M-lines")
         checkbox.setChecked(True)
-        checkbox.stateChanged.connect(self._on_m_lines_toggled)
+        checkbox.checkStateChanged.connect(self._on_m_lines_toggled)
         return checkbox
 
     def _build_gas_fraction_spin(
@@ -446,7 +434,7 @@ class VisualizerWindow(QtWidgets.QMainWindow):
 
         self.trail_segment_items = []
         self.point_items = []
-        for i, compartment in enumerate(self.compartments):
+        for i in range(len(self.compartments)):
             color = self.palette[i]
             point = pg.ScatterPlotItem(
                 size=10,
@@ -454,10 +442,19 @@ class VisualizerWindow(QtWidgets.QMainWindow):
                 pen=pg.mkPen("#222", width=0.6),
             )
             self.plot.addItem(point)
-            self.trail_segment_items.append([])
+            band_items = []
+            for band in range(TRAIL_ALPHA_BANDS):
+                item = self.plot.plot(
+                    [], [], pen=self._trail_segment_pen(i, self._trail_band_alpha(band))
+                )
+                item.setZValue(-10)
+                band_items.append(item)
+            self.trail_segment_items.append(band_items)
             self.point_items.append(point)
 
     def _on_rate_slider_changed(self, value: int) -> None:
+        # Slider rates spring back to zero; a typed rate is held.
+        self.rate_held = False
         self.current_rate_m_per_min = self._rate_from_slider_value(value)
         if abs(self.rate_spin.value() - self.current_rate_m_per_min) > 0.01:
             self.rate_spin.blockSignals(True)
@@ -471,12 +468,13 @@ class VisualizerWindow(QtWidgets.QMainWindow):
             self.rate_slider.setValue(slider_value)
             self.rate_slider.blockSignals(False)
         self.current_rate_m_per_min = self._rate_from_slider_value(slider_value)
+        self.rate_held = True
 
     def _on_trail_seconds_changed(self, _value: float) -> None:
         self._prune_trails(monotonic())
         self._update_plot()
 
-    def _on_m_lines_toggled(self, _state: int) -> None:
+    def _on_m_lines_toggled(self, _state) -> None:
         self._update_m_lines()
 
     def _on_gas_changed(self, _value: float) -> None:
@@ -500,6 +498,7 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self.model.reset()
         self.current_depth_m = 0.0
         self.current_rate_m_per_min = 0.0
+        self.rate_held = False
         self.experimental_pressure_rates_bar_per_min = self._zero_pressure_rates()
         self._set_rate_slider_value(0)
         self._reset_trails()
@@ -516,14 +515,18 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self._advance_simulation(sim_elapsed_min, now)
 
     def _advance_simulation(self, sim_elapsed_min: float, now: float) -> None:
-        start_depth_m = self.current_depth_m
-        end_depth_m = self._clamp_depth(
-            start_depth_m + self.current_rate_m_per_min * sim_elapsed_min
-        )
+        end_depth_m = self.current_depth_m
         start_pressures = self._current_tissue_pressures()
-        self.model.step_depth_change(
-            start_depth_m, end_depth_m, sim_elapsed_min, self.current_gas
-        )
+        for segment_start_m, segment_end_m, segment_min in depth_ramp_segments(
+            self.current_depth_m,
+            self.current_rate_m_per_min,
+            sim_elapsed_min,
+            float(MAX_DEPTH_M),
+        ):
+            self.model.step_depth_change(
+                segment_start_m, segment_end_m, segment_min, self.current_gas
+            )
+            end_depth_m = segment_end_m
         self.experimental_pressure_rates_bar_per_min = (
             self._experimental_pressure_rates_bar_per_min(
                 start_pressures,
@@ -781,9 +784,6 @@ class VisualizerWindow(QtWidgets.QMainWindow):
     def _ceiling_ambient_pressure_bar(self) -> float | None:
         return self.ceiling_ambient_pressure_bar
 
-    def _leading_compartment_index(self) -> int | None:
-        return self.leading_compartment_index
-
     def _refresh_ceiling_state(self) -> None:
         state = ceiling_state(
             self.model.tolerated_ambient_pressure_bar(),
@@ -808,7 +808,7 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         )
 
     def _spring_rate_slider(self) -> None:
-        if self.rate_slider.isSliderDown():
+        if self.rate_held or self.rate_slider.isSliderDown():
             return
         current = self.rate_slider.value()
         sprung = int(round((1.0 - RATE_SPRING) * current))
@@ -817,17 +817,20 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         self._set_rate_slider_value(sprung)
         self.current_rate_m_per_min = self._rate_from_slider_value(sprung)
 
-    def _clamp_depth(self, depth_m: float) -> float:
-        return max(0.0, min(float(MAX_DEPTH_M), depth_m))
-
     def _should_add_trail_point(self, trail: list[TrailPoint], point: TrailPoint) -> bool:
         return should_add_trail_point(trail, point, TRAIL_DISTANCE_THRESHOLD)
 
     def _prune_trails(self, now: float) -> None:
         horizon = self.trail_seconds_spin.value()
         for trail in self.trails:
-            while len(trail) > 1 and now - trail[0].wall_time_sec > horizon:
-                trail.pop(0)
+            keep_from = 0
+            while (
+                keep_from < len(trail) - 1
+                and now - trail[keep_from].wall_time_sec > horizon
+            ):
+                keep_from += 1
+            if keep_from:
+                del trail[:keep_from]
 
     def _update_trail_segments(
         self,
@@ -835,25 +838,32 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         trail: list[TrailPoint],
         now: float,
     ) -> None:
-        items = self.trail_segment_items[index]
-        segment_count = max(0, len(trail) - 1)
-        while len(items) < segment_count:
-            item = self.plot.plot([], [])
-            item.setZValue(-10)
-            items.append(item)
+        """Draw a trail with a fixed number of plot items.
 
-        for segment_index, item in enumerate(items):
-            if segment_index >= segment_count:
-                item.setData([], [])
-                continue
-            start = trail[segment_index]
-            end = trail[segment_index + 1]
-            alpha = self._trail_segment_alpha(end, now)
-            item.setData(
-                [start.ambient_pressure_bar, end.ambient_pressure_bar],
-                [self._trail_pressure(start), self._trail_pressure(end)],
-                pen=self._trail_segment_pen(index, alpha),
-            )
+        Segments are grouped into alpha bands, and each band is one item drawn
+        with ``connect="pairs"``, so the item count stays constant however long
+        the trail gets.
+        """
+        band_xs: list[list[float]] = [[] for _ in range(TRAIL_ALPHA_BANDS)]
+        band_ys: list[list[float]] = [[] for _ in range(TRAIL_ALPHA_BANDS)]
+        for start, end in pairwise(trail):
+            band = self._trail_alpha_band(self._trail_segment_alpha(end, now))
+            band_xs[band].extend((start.ambient_pressure_bar, end.ambient_pressure_bar))
+            band_ys[band].extend((self._trail_pressure(start), self._trail_pressure(end)))
+        for item, xs, ys in zip(
+            self.trail_segment_items[index], band_xs, band_ys, strict=True
+        ):
+            item.setData(xs, ys, connect="pairs")
+
+    @staticmethod
+    def _trail_alpha_band(alpha: int) -> int:
+        fraction = (alpha - MIN_TRAIL_ALPHA) / max(MAX_TRAIL_ALPHA - MIN_TRAIL_ALPHA, 1)
+        return max(0, min(TRAIL_ALPHA_BANDS - 1, int(fraction * TRAIL_ALPHA_BANDS)))
+
+    @staticmethod
+    def _trail_band_alpha(band: int) -> int:
+        fraction = (band + 1) / TRAIL_ALPHA_BANDS
+        return int(round(MIN_TRAIL_ALPHA + (MAX_TRAIL_ALPHA - MIN_TRAIL_ALPHA) * fraction))
 
     def _trail_segment_alpha(self, point: TrailPoint, now: float) -> int:
         return trail_segment_alpha(point, now, self.trail_seconds_spin.value())
@@ -908,21 +918,6 @@ class VisualizerWindow(QtWidgets.QMainWindow):
             self._ambient_pressure_bar(self.current_depth_m),
         )
 
-    def _compartment_gf_percent(
-        self,
-        compartment: TissueCompartment,
-        n2_pressure: float,
-        he_pressure: float,
-        ambient_pressure_bar: float,
-    ) -> float:
-        return compartment_gf_percent(
-            self.model,
-            compartment,
-            n2_pressure,
-            he_pressure,
-            ambient_pressure_bar,
-        )
-
     def _compartment_pressure_rates_bar_per_min(self) -> list[float]:
         return compartment_pressure_rates_bar_per_min(
             self.compartments,
@@ -930,22 +925,6 @@ class VisualizerWindow(QtWidgets.QMainWindow):
             self.model.he_pressures_bar,
             self._inspired_n2_pressure_bar(self.current_depth_m),
             self._inspired_he_pressure_bar(self.current_depth_m),
-        )
-
-    def _compartment_pressure_rate_bar_per_min(
-        self,
-        compartment,
-        n2_pressure: float,
-        he_pressure: float,
-        inspired_n2_pressure_bar: float,
-        inspired_he_pressure_bar: float,
-    ) -> float:
-        return compartment_pressure_rate_bar_per_min(
-            compartment,
-            n2_pressure,
-            he_pressure,
-            inspired_n2_pressure_bar,
-            inspired_he_pressure_bar,
         )
 
     def _experimental_pressure_rates_bar_per_min(
@@ -1030,7 +1009,9 @@ class VisualizerWindow(QtWidgets.QMainWindow):
         min_text = "Min: surface OK"
         if mod_ambient is not None:
             mod_text = f"MOD: {self._depth_from_ambient_pressure_bar(mod_ambient):.1f} m"
-        if min_ambient is not None:
+        if self.current_gas.o2 <= 0.0:
+            min_text = "Min: no O2"
+        elif min_ambient is not None:
             min_text = f"Min: {self._depth_from_ambient_pressure_bar(min_ambient):.1f} m"
         return f"{mod_text} / {min_text}"
 
@@ -1040,8 +1021,7 @@ def main() -> int:
     pg.setConfigOptions(antialias=True)
     window = VisualizerWindow(AppConfig.from_sources())
     window.show()
-    exec_app = app.exec if hasattr(app, "exec") else app.exec_
-    return exec_app()
+    return app.exec()
 
 
 if __name__ == "__main__":

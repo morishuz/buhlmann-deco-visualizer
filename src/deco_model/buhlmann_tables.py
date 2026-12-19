@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-DEFAULT_TABLE_ID = "zhl16b"
+DEFAULT_TABLE_ID = "zhl16c"
 TABLE_PACKAGE = "deco_model.tables"
 
 
@@ -36,25 +36,13 @@ class BuhlmannTable:
     name: str
     source: str
     description: str
-    surface_pressure_bar: float
-    bar_per_meter: float
-    water_vapor_pressure_bar: float
-    surface_initial_n2_fraction: float
-    breathing_air_o2_fraction: float
-    breathing_air_he_fraction: float
     n2_half_times_min: tuple[float, ...]
     n2_a: tuple[float, ...]
     n2_b: tuple[float, ...]
     he_half_times_min: tuple[float, ...]
     he_a: tuple[float, ...]
     he_b: tuple[float, ...]
-
-    @property
-    def breathing_air_n2_fraction(self) -> float:
-        return max(
-            1.0 - self.breathing_air_o2_fraction - self.breathing_air_he_fraction,
-            0.0,
-        )
+    subsurface_label: str | None = None
 
     @cached_property
     def compartments(self) -> tuple[TissueCompartment, ...]:
@@ -87,13 +75,7 @@ class BuhlmannTable:
             "table_name": self.name,
             "source": self.source,
             "description": self.description,
-            "surface_pressure_bar": self.surface_pressure_bar,
-            "bar_per_meter": self.bar_per_meter,
-            "water_vapor_pressure_bar": self.water_vapor_pressure_bar,
-            "surface_initial_n2_fraction": self.surface_initial_n2_fraction,
-            "breathing_air_o2_fraction": self.breathing_air_o2_fraction,
-            "breathing_air_he_fraction": self.breathing_air_he_fraction,
-            "breathing_air_n2_fraction": self.breathing_air_n2_fraction,
+            "subsurface_label": self.subsurface_label,
         }
 
     def constants_json(self) -> dict[str, Any]:
@@ -136,9 +118,6 @@ def _validate_table(table: BuhlmannTable) -> None:
     for key, values in arrays.items():
         if any(value <= 0.0 for value in values):
             raise ValueError(f"Bühlmann table {table.id!r} has non-positive values in {key!r}")
-    gas_total = table.breathing_air_o2_fraction + table.breathing_air_he_fraction
-    if gas_total > 1.0:
-        raise ValueError(f"Bühlmann table {table.id!r} has invalid breathing-air fractions")
 
 
 def buhlmann_table_from_dict(data: dict[str, Any]) -> BuhlmannTable:
@@ -148,18 +127,15 @@ def buhlmann_table_from_dict(data: dict[str, Any]) -> BuhlmannTable:
             name=str(data["name"]),
             source=str(data.get("source", "")),
             description=str(data.get("description", "")),
-            surface_pressure_bar=float(data["surface_pressure_bar"]),
-            bar_per_meter=float(data["bar_per_meter"]),
-            water_vapor_pressure_bar=float(data["water_vapor_pressure_bar"]),
-            surface_initial_n2_fraction=float(data["surface_initial_n2_fraction"]),
-            breathing_air_o2_fraction=float(data["breathing_air_o2_fraction"]),
-            breathing_air_he_fraction=float(data["breathing_air_he_fraction"]),
             n2_half_times_min=_as_float_tuple(data, "n2_half_times_min"),
             n2_a=_as_float_tuple(data, "n2_a"),
             n2_b=_as_float_tuple(data, "n2_b"),
             he_half_times_min=_as_float_tuple(data, "he_half_times_min"),
             he_a=_as_float_tuple(data, "he_a"),
             he_b=_as_float_tuple(data, "he_b"),
+            subsurface_label=(
+                str(data["subsurface_label"]) if data.get("subsurface_label") else None
+            ),
         )
     except KeyError as exc:
         raise ValueError(f"Bühlmann table is missing required field {exc.args[0]!r}") from exc
@@ -172,6 +148,26 @@ def _load_table_yaml(path: Path | Traversable, label: str) -> BuhlmannTable:
     if not isinstance(data, dict):
         raise ValueError(f"Bühlmann table {label!r} must contain a YAML mapping")
     return buhlmann_table_from_dict(data)
+
+
+def available_table_ids() -> tuple[str, ...]:
+    return tuple(
+        sorted(
+            entry.name.removesuffix(".yaml")
+            for entry in resources.files(TABLE_PACKAGE).iterdir()
+            if entry.name.endswith(".yaml")
+        )
+    )
+
+
+def table_id_for_subsurface_label(label: str) -> str:
+    """Map a Subsurface table label (for example "ZHL-16b") to the bundled table id."""
+    wanted = label.strip().lower()
+    for table_id in available_table_ids():
+        table = load_buhlmann_table(table_id)
+        if table.subsurface_label and table.subsurface_label.lower() == wanted:
+            return table_id
+    raise ValueError(f"No bundled table carries the Subsurface label {label!r}")
 
 
 def load_buhlmann_table(table_id: str = DEFAULT_TABLE_ID) -> BuhlmannTable:

@@ -1,20 +1,15 @@
 id: zhl16b
-name: ZHL-16B
-source: Buehlmann ZHL-16B coefficient table
-description: Bühlmann ZHL-16B nitrogen and helium coefficients.
-surface_pressure_bar: 1.01325
-bar_per_meter: 0.1
-water_vapor_pressure_bar: 0.0627
-# Surface tissues initialize with actual N2 in air (78.1%). Breathing-air
-# calculations use the non-O2/non-He remainder (79.1%) as N2-equivalent inert gas
-# because argon is not modelled separately.
-surface_initial_n2_fraction: 0.781
-breathing_air_o2_fraction: 0.209
-breathing_air_he_fraction: 0.0
+name: Bühlmann ZH-L16B
+source: >-
+  Bühlmann, Tauchmedizin (2002), N2 "a" set B with compartment 1b, as used in
+  Baker's gfdeco.f and DecoTengu's ZH_L16B_GF.
+description: >-
+  ZH-L16B N2 coefficients (intended for printed tables) with compartment 1b and
+  the ZH-L16 helium coefficients.
 n2_half_times_min:
   [5.0, 8.0, 12.5, 18.5, 27.0, 38.3, 54.3, 77.0, 109.0, 146.0, 187.0, 239.0, 305.0, 390.0, 498.0, 635.0]
 n2_a:
-  [1.1696, 1.0, 0.8618, 0.7562, 0.62, 0.5043, 0.441, 0.4, 0.375, 0.35, 0.3295, 0.3065, 0.2835, 0.261, 0.248, 0.2327]
+  [1.1696, 1.0, 0.8618, 0.7562, 0.6667, 0.56, 0.4947, 0.45, 0.4187, 0.3798, 0.3497, 0.3223, 0.2850, 0.2737, 0.2523, 0.2327]
 n2_b:
   [0.5578, 0.6514, 0.7222, 0.7825, 0.8126, 0.8434, 0.8693, 0.8910, 0.9092, 0.9222, 0.9319, 0.9403, 0.9477, 0.9544, 0.9602, 0.9653]
 he_half_times_min:

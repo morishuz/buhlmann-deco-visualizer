@@ -1,0 +1,31 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1d232a;
+  background: #f6f7f9;
+}
+body { margin: 0; }
+header { padding: 12px 20px; background: #13324d; color: #fff; }
+header h1 { margin: 0; font-size: 1.3rem; }
+.warning { margin: 4px 0 0; font-size: 0.85rem; color: #ffd8a8; }
+main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+aside section { background: #fff; border: 1px solid #dde1e6; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+aside h2 { font-size: 0.95rem; margin: 0 0 8px; }
+label { display: block; font-size: 0.85rem; margin-bottom: 8px; }
+label select, label input[type="number"] { display: block; width: 100%; margin-top: 2px; }
+label.inline { display: inline; }
+#compare-profile { width: 100%; margin-top: 4px; }
+.notes { font-size: 0.78rem; color: #5b6570; margin: 4px 0 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+th { text-align: left; font-weight: 600; padding: 2px; }
+td { padding: 2px; }
+td input { width: 100%; box-sizing: border-box; }
+button { margin-top: 6px; }
+.error { color: #b42318; font-size: 0.85rem; }
+#charts { background: #fff; border: 1px solid #dde1e6; border-radius: 8px; padding: 8px; min-width: 0; }
+#readout p { margin: 8px 4px; font-size: 0.9rem; }
+.bars { display: flex; gap: 4px; align-items: flex-end; height: 120px; padding: 0 4px 4px; }
+.bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.bar span { width: 100%; border-radius: 3px 3px 0 0; }
+.bar small { font-size: 0.65rem; color: #5b6570; }
+.bar.lead small { color: #c0392b; font-weight: 700; }
